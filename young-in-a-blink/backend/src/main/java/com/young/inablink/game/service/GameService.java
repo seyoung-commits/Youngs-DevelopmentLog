@@ -9,7 +9,6 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
-import com.young.inablink.game.domain.Flash;
 import com.young.inablink.game.domain.FlashStep;
 import com.young.inablink.game.domain.Game;
 import com.young.inablink.game.dto.GameStartResponse;
@@ -53,7 +52,7 @@ public class GameService {
     }
 
     public MoveResponse press(UUID gameId, MoveRequest request, Long userId) {
-        List<Integer> cells = validateInput(request);
+        List<Integer> cells = request.validatedCells();
         Game game = games.findById(gameId)
                 .filter(candidate -> Objects.equals(candidate.userId(), userId))
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Game not found."));
@@ -71,15 +70,4 @@ public class GameService {
         }
     }
 
-    private List<Integer> validateInput(MoveRequest request) {
-        if ((request.cell() == null) == (request.cells() == null)) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Send either cell or cells.");
-        }
-        List<Integer> cells = request.cell() == null ? request.cells() : List.of(request.cell());
-        if (cells.isEmpty() || cells.size() > 2 || cells.stream().distinct().count() != cells.size()
-                || cells.stream().anyMatch(cell -> cell == null || cell < 1 || cell > Flash.CELL_COUNT)) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Send one or two different cells from 1 to 9.");
-        }
-        return cells;
-    }
 }

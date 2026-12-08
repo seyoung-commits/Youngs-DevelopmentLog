@@ -22,9 +22,10 @@ public class SecurityConfig {
 
     @Bean
     SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
-        return http.securityMatcher("/api/auth/**", "/api/story/**", "/api/games", "/api/games/**")
+        return http.securityMatcher("/api/auth/**", "/api/story/**", "/api/games", "/api/games/**",
+                        "/api/record/**", "/api/leaderboard")
                 .authorizeHttpRequests(requests -> requests
-                        .requestMatchers(HttpMethod.GET, "/api/auth/csrf", "/api/story/stages").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/auth/csrf", "/api/story/stages", "/api/leaderboard").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/auth/register", "/api/auth/login").permitAll()
                         .anyRequest().authenticated())
                 .requestCache(cache -> cache.disable())

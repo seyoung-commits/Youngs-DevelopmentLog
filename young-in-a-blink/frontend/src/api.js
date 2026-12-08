@@ -15,6 +15,10 @@ export function getStages() {
   return request('/api/story/stages');
 }
 
+export function getLeaderboard() {
+  return request('/api/leaderboard');
+}
+
 export async function getSession() {
   try {
     return { mysql: true, user: await request('/api/auth/me') };
@@ -54,5 +58,10 @@ export function createGameApi(mysql) {
     },
     start: stageId => post('/api/games', { stageId }),
     move: (gameId, cells) => post(`/api/games/${gameId}/moves`, { cells }),
+    startRecord: () => post('/api/record/games'),
+    readyRecord: (gameId, turn) => post(`/api/record/games/${gameId}/ready`, turn),
+    moveRecord: (gameId, turn, cells) => post(`/api/record/games/${gameId}/moves`, { ...turn, cells }),
+    timeoutRecord: (gameId, turn) => post(`/api/record/games/${gameId}/timeout`, turn),
+    quitRecord: gameId => post(`/api/record/games/${gameId}/quit`),
   };
 }

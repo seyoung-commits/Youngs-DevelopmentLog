@@ -136,6 +136,35 @@ h1 { font-size: clamp(2rem, 6vw, 3.4rem); letter-spacing: -.05em; }
 }
 .auth > .text-button { justify-self: center; }
 
+.home {
+  display: grid;
+  gap: clamp(18px, 4vw, 30px);
+  width: min(100%, 760px);
+  margin-inline: auto;
+}
+.ranking {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: clamp(12px, 3vw, 24px);
+}
+.ranking h2 { font-size: 1.25rem; margin-bottom: 14px; }
+.ranking table { width: 100%; border-collapse: collapse; text-align: left; }
+.ranking th { color: var(--muted); font-size: .8rem; }
+.ranking th, .ranking td { padding: 10px 6px; border-bottom: 1px solid var(--line); }
+.ranking tbody tr:last-child td { border-bottom: 0; }
+.ranking td:nth-child(2) { overflow-wrap: anywhere; }
+.ranking td:nth-child(3), .ranking th:nth-child(3) { text-align: right; font-variant-numeric: tabular-nums; }
+.ranking td:nth-child(4), .ranking th:nth-child(4) { text-align: right; white-space: nowrap; }
+.ranking th:first-child, .ranking td:first-child { width: 45px; color: var(--amber); }
+.mode-buttons { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.mode-buttons > :first-child { background: var(--surface); color: #f3f6fb; border: 1px solid var(--line); }
+.record-stats { display: flex; justify-content: space-between; gap: 10px; text-align: left; color: var(--muted); }
+.record-stats strong { display: block; color: #f3f6fb; font-variant-numeric: tabular-nums; }
+.record-stats span:last-child { text-align: right; }
+.record-timer { width: 100%; height: 8px; accent-color: var(--amber); }
+.record-result { display: grid; gap: 5px; padding-bottom: 8px; }
+
 @media (max-width: 750px) {
   .worlds { grid-template-columns: 1fr; }
   .stage-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }

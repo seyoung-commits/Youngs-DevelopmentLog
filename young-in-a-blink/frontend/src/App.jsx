@@ -1,24 +1,30 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { createGameApi, getSession, getStages } from './api.js';
+import { createGameApi, getLeaderboard, getSession, getStages } from './api.js';
 import { GameScreen } from './GameScreen.jsx';
+import { RecordScreen } from './RecordScreen.jsx';
 
 const worldNames = ['클래식', '빨강과 주황', '동시 점등'];
+const formatScore = new Intl.NumberFormat('ko-KR');
 
 export function App() {
   const [session, setSession] = useState(null);
   const [stages, setStages] = useState([]);
+  const [ranking, setRanking] = useState([]);
+  const [screen, setScreen] = useState('home');
+  const [destination, setDestination] = useState(null);
   const [game, setGame] = useState(null);
+  const [record, setRecord] = useState(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const api = useMemo(() => createGameApi(session?.mysql ?? false), [session?.mysql]);
 
   useEffect(() => {
     let active = true;
-    Promise.all([getSession(), getStages()])
+    Promise.all([getSession(), getLeaderboard()])
       .then(([nextSession, list]) => {
         if (!active) return;
         setSession(nextSession);
-        setStages(list);
+        setRanking(list);
       })
       .catch(() => {
         if (active) setError('서버에 연결할 수 없어요. Spring 서버를 실행하고 새로고침해 주세요.');
@@ -41,6 +47,7 @@ export function App() {
 
   async function goToMap() {
     setGame(null);
+    setScreen('story');
     setError('');
     try {
       setStages(await getStages());
@@ -49,18 +56,61 @@ export function App() {
     }
   }
 
+  async function startRecord() {
+    setBusy(true);
+    setError('');
+    try {
+      if (record) await api.quitRecord(record.gameId);
+      setRecord(await api.startRecord());
+      setScreen('record');
+    } catch {
+      setError('기록 모드를 시작하지 못했어요.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function choose(mode) {
+    if (session.mysql && !session.user) {
+      setDestination(mode);
+      setScreen('auth');
+    } else if (mode === 'record') {
+      await startRecord();
+    } else {
+      await goToMap();
+    }
+  }
+
+  async function goHome() {
+    setError('');
+    try {
+      if (record) await api.quitRecord(record.gameId);
+      setRecord(null);
+      setGame(null);
+      setScreen('home');
+      if (session) setRanking(await getLeaderboard());
+    } catch {
+      setError('게임 종료나 순위 조회를 확인하지 못했어요.');
+    }
+  }
+
   async function login(fields, register) {
     if (register) await api.register(fields);
     const user = await api.login({ loginId: fields.loginId, password: fields.password });
     setSession({ mysql: true, user });
-    await goToMap();
+    if (destination === 'record') await startRecord();
+    else await goToMap();
   }
 
   async function logout() {
     try {
+      if (record) await api.quitRecord(record.gameId);
       await api.logout();
       setSession({ mysql: true, user: null });
-      await goToMap();
+      setRecord(null);
+      setGame(null);
+      setScreen('home');
+      setRanking(await getLeaderboard());
     } catch {
       setError('로그아웃하지 못했어요. 다시 시도해 주세요.');
     }
@@ -69,7 +119,7 @@ export function App() {
   return (
     <div className="app">
       <header className="site-header">
-        <button className="wordmark" onClick={goToMap}>
+        <button className="wordmark" onClick={goHome}>
           <span className="wordmark-light" aria-hidden="true" /> In a Blink
         </button>
         {session?.user && (
@@ -82,8 +132,12 @@ export function App() {
       <main>
         {error && <p className="error" role="alert">{error}</p>}
         {!session && !error && <p role="status">게임을 불러오는 중…</p>}
-        {session?.mysql && !session.user && <AuthForm onSubmit={login} />}
-        {session && (!session.mysql || session.user) && (game ? (
+        {session && screen === 'home' && <Home ranking={ranking} busy={busy} onChoose={choose} />}
+        {screen === 'auth' && <AuthForm onSubmit={login} />}
+        {screen === 'record' && record && (
+          <RecordScreen key={record.gameId} initial={record} api={api} onHome={goHome} onRestart={startRecord} busyStarting={busy} />
+        )}
+        {screen === 'story' && (game ? (
           <GameScreen
             key={game.data.gameId}
             game={game.data}
@@ -98,6 +152,34 @@ export function App() {
         ))}
       </main>
     </div>
+  );
+}
+
+function Home({ ranking, busy, onChoose }) {
+  return (
+    <section className="home">
+      <h1>눈깜빡할새</h1>
+      <section className="ranking" aria-labelledby="ranking-title">
+        <h2 id="ranking-title">기록 모드 순위</h2>
+        {ranking.length === 0 ? <p className="muted">아직 등록된 기록이 없어요.</p> : (
+          <table>
+            <thead><tr><th scope="col">순위</th><th scope="col">닉네임</th><th scope="col">최고 점수</th><th scope="col">통과</th></tr></thead>
+            <tbody>
+              {ranking.map(entry => (
+                <tr key={entry.rank}>
+                  <td>{entry.rank}</td><td>{entry.nickname}</td>
+                  <td>{formatScore.format(entry.score)}</td><td>{entry.clearedRounds}라운드</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </section>
+      <div className="mode-buttons">
+        <button className="primary" onClick={() => onChoose('story')} disabled={busy}>스토리 모드</button>
+        <button className="primary" onClick={() => onChoose('record')} disabled={busy}>기록 모드</button>
+      </div>
+    </section>
   );
 }
 
