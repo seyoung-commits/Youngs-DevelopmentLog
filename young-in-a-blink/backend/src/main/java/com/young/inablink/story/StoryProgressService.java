@@ -33,7 +33,7 @@ public class StoryProgressService {
         return stages.list().stream()
                 .map(stage -> new StageStatus(stage.id(), stage.rule(), stage.flashCount(), stage.boss(),
                         stage.nextStageId(), stage.requiredPlays(), clearedStages.contains(stage.id()),
-                        isUnlocked(stage, clearedStages)))
+                        isUnlocked(stage, clearedStages), stage.simultaneousSteps()))
                 .toList();
     }
 
@@ -63,7 +63,7 @@ public class StoryProgressService {
 
     public record StageStatus(
             String id, StageDefinition.Rule rule, int flashCount, boolean boss, String nextStageId,
-            int requiredPlays, boolean cleared, boolean unlocked
+            int requiredPlays, boolean cleared, boolean unlocked, int simultaneousSteps
     ) {
     }
 }

@@ -7,6 +7,8 @@ import org.springframework.stereotype.Component;
 
 import static com.young.inablink.story.StageDefinition.Rule.CLASSIC;
 import static com.young.inablink.story.StageDefinition.Rule.COLOR_SPLIT;
+import static com.young.inablink.story.StageDefinition.Rule.COLOR_SPLIT_SIMULTANEOUS;
+import static com.young.inablink.story.StageDefinition.Rule.SIMULTANEOUS;
 
 @Component
 public class StageCatalog {
@@ -25,7 +27,14 @@ public class StageCatalog {
             new StageDefinition("2-4", COLOR_SPLIT, 7, false, "2-5"),
             new StageDefinition("2-5", COLOR_SPLIT, 8, false, "2-6"),
             new StageDefinition("2-6", COLOR_SPLIT, 9, false, "2-7"),
-            new StageDefinition("2-7", COLOR_SPLIT, 10, true, null)
+            new StageDefinition("2-7", COLOR_SPLIT, 10, true, "3-1"),
+            new StageDefinition("3-1", SIMULTANEOUS, 3, false, "3-2", 1, false),
+            new StageDefinition("3-2", SIMULTANEOUS, 4, false, "3-3", 1, false),
+            new StageDefinition("3-3", SIMULTANEOUS, 5, false, "3-4", 1, false),
+            new StageDefinition("3-4", SIMULTANEOUS, 6, false, "3-5", 2, false),
+            new StageDefinition("3-5", SIMULTANEOUS, 7, false, "3-6", 2, true),
+            new StageDefinition("3-6", SIMULTANEOUS, 8, false, "3-7", 2, true),
+            new StageDefinition("3-7", COLOR_SPLIT_SIMULTANEOUS, 9, true, null, 2, true)
     );
 
     public List<StageDefinition> list() {

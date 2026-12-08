@@ -11,29 +11,29 @@ public class Game {
     private final UUID id;
     private final StageDefinition stage;
     private final Long userId;
-    private List<Flash> sequence;
-    private List<Integer> expectedCells;
+    private List<FlashStep> steps;
+    private List<FlashStep> expectedSteps;
     private Phase phase;
     private int inputCount;
     private int completedPlays;
 
-    public Game(UUID id, StageDefinition stage, Long userId, List<Flash> sequence) {
+    public Game(UUID id, StageDefinition stage, Long userId, List<FlashStep> steps) {
         this.id = id;
         this.stage = stage;
         this.userId = userId;
-        startPlay(sequence);
+        startPlay(steps);
     }
 
-    private void startPlay(List<Flash> sequence) {
-        this.sequence = List.copyOf(sequence);
+    private void startPlay(List<FlashStep> steps) {
+        this.steps = List.copyOf(steps);
         inputCount = 0;
 
-        if (stage.rule() == StageDefinition.Rule.CLASSIC) {
-            phase = Phase.CLASSIC_INPUT;
-            expectedCells = this.sequence.stream().map(Flash::cell).toList();
-        } else {
+        if (stage.rule().splitsColors()) {
             phase = Phase.RED_INPUT;
-            expectedCells = cellsOf(Flash.Color.RED);
+            expectedSteps = stepsOf(Flash.Color.RED);
+        } else {
+            phase = Phase.CLASSIC_INPUT;
+            expectedSteps = this.steps;
         }
     }
 
@@ -49,34 +49,34 @@ public class Game {
         return userId;
     }
 
-    public synchronized List<Flash> sequence() {
-        return sequence;
+    public synchronized List<FlashStep> steps() {
+        return steps;
     }
 
     public synchronized Progress progress() {
         int requiredPlays = stage.requiredPlays();
         int currentPlay = Math.min(completedPlays + 1, requiredPlays);
-        return new Progress(phase, inputCount, expectedCells.size(), currentPlay, completedPlays, requiredPlays);
+        return new Progress(phase, inputCount, expectedSteps.size(), currentPlay, completedPlays, requiredPlays);
     }
 
-    public synchronized PressResult press(int cell, Supplier<List<Flash>> nextSequence, Runnable saveClear) {
+    public synchronized PressResult press(List<Integer> cells, Supplier<List<FlashStep>> nextSteps, Runnable saveClear) {
         if (phase == Phase.CLEARED || phase == Phase.FAILED) {
             throw new FinishedException();
         }
 
-        if (cell != expectedCells.get(inputCount)) {
+        if (!expectedSteps.get(inputCount).matches(cells)) {
             phase = Phase.FAILED;
             return new PressResult(progress(), null);
         }
 
-        if (inputCount + 1 < expectedCells.size()) {
+        if (inputCount + 1 < expectedSteps.size()) {
             inputCount++;
             return new PressResult(progress(), null);
         }
 
         if (phase == Phase.RED_INPUT) {
             phase = Phase.ORANGE_INPUT;
-            expectedCells = cellsOf(Flash.Color.ORANGE);
+            expectedSteps = stepsOf(Flash.Color.ORANGE);
             inputCount = 0;
             return new PressResult(progress(), null);
         }
@@ -90,15 +90,14 @@ public class Game {
             return new PressResult(progress(), null);
         }
 
-        startPlay(nextSequence.get());
+        startPlay(nextSteps.get());
         completedPlays++;
-        return new PressResult(progress(), sequence);
+        return new PressResult(progress(), steps);
     }
 
-    private List<Integer> cellsOf(Flash.Color color) {
-        return sequence.stream()
-                .filter(flash -> flash.color() == color)
-                .map(Flash::cell)
+    private List<FlashStep> stepsOf(Flash.Color color) {
+        return steps.stream()
+                .filter(step -> step.color() == color)
                 .toList();
     }
 
@@ -113,7 +112,7 @@ public class Game {
     public record Progress(Phase phase, int inputCount, int inputTotal, int currentPlay, int completedPlays, int requiredPlays) {
     }
 
-    public record PressResult(Progress progress, List<Flash> nextSequence) {
+    public record PressResult(Progress progress, List<FlashStep> nextSteps) {
     }
 
     public static class FinishedException extends IllegalStateException {

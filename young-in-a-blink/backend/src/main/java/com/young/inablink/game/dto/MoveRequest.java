@@ -1,4 +1,6 @@
 package com.young.inablink.game.dto;
 
-public record MoveRequest(Integer cell) {
+import java.util.List;
+
+public record MoveRequest(Integer cell, List<Integer> cells) {
 }

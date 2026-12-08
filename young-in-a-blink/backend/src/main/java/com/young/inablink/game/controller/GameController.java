@@ -38,6 +38,6 @@ public class GameController {
 
     @PostMapping("/{gameId}/moves")
     public MoveResponse press(@PathVariable UUID gameId, @RequestBody MoveRequest request, Principal principal) {
-        return games.press(gameId, request.cell(), storyProgress.userId(principal));
+        return games.press(gameId, request, storyProgress.userId(principal));
     }
 }

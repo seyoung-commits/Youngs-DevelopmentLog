@@ -1,7 +1,5 @@
 package com.young.inablink.game.service;
 
-import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
@@ -12,8 +10,10 @@ import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
 import com.young.inablink.game.domain.Flash;
+import com.young.inablink.game.domain.FlashStep;
 import com.young.inablink.game.domain.Game;
 import com.young.inablink.game.dto.GameStartResponse;
+import com.young.inablink.game.dto.MoveRequest;
 import com.young.inablink.game.dto.MoveResponse;
 import com.young.inablink.game.repository.GameRepository;
 import com.young.inablink.story.StageCatalog;
@@ -26,11 +26,14 @@ public class GameService {
     private final StageCatalog stages;
     private final GameRepository games;
     private final StoryProgressService storyProgress;
+    private final FlashSequenceGenerator flashes;
 
-    public GameService(StageCatalog stages, GameRepository games, StoryProgressService storyProgress) {
+    public GameService(StageCatalog stages, GameRepository games, StoryProgressService storyProgress,
+                       FlashSequenceGenerator flashes) {
         this.stages = stages;
         this.games = games;
         this.storyProgress = storyProgress;
+        this.flashes = flashes;
     }
 
     public GameStartResponse start(String stageId, Long userId) {
@@ -41,46 +44,42 @@ public class GameService {
         StageDefinition stage = stages.find(stageId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Stage not found."));
         storyProgress.requireUnlocked(stage, userId);
-        Game game = new Game(UUID.randomUUID(), stage, userId, generateSequence(stage));
-        GameStartResponse response = new GameStartResponse(game.id(), stage.id(), game.sequence(), game.progress());
+        List<FlashStep> steps = flashes.generate(stage, ThreadLocalRandom.current());
+        Game game = new Game(UUID.randomUUID(), stage, userId, steps);
+        GameStartResponse response = new GameStartResponse(game.id(), stage.id(), FlashStep.flatten(steps),
+                steps, game.progress());
         games.save(game);
         return response;
     }
 
-    public MoveResponse press(UUID gameId, Integer cell, Long userId) {
-        if (cell == null || cell < 1 || cell > Flash.CELL_COUNT) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "cell must be between 1 and 9.");
-        }
-
+    public MoveResponse press(UUID gameId, MoveRequest request, Long userId) {
+        List<Integer> cells = validateInput(request);
         Game game = games.findById(gameId)
                 .filter(candidate -> Objects.equals(candidate.userId(), userId))
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Game not found."));
 
         try {
-            Game.PressResult result = game.press(cell, () -> generateSequence(game.stage()),
+            Game.PressResult result = game.press(cells, () -> flashes.generate(game.stage(), ThreadLocalRandom.current()),
                     () -> storyProgress.recordClear(userId, game.stage().id()));
             Game.Progress progress = result.progress();
             String nextStageId = progress.phase() == Game.Phase.CLEARED ? game.stage().nextStageId() : null;
-            return new MoveResponse(progress, nextStageId, result.nextSequence());
+            List<FlashStep> nextSteps = result.nextSteps();
+            return new MoveResponse(progress, nextStageId, nextSteps == null ? null : FlashStep.flatten(nextSteps),
+                    nextSteps);
         } catch (Game.FinishedException exception) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, exception.getMessage(), exception);
         }
     }
 
-    private List<Flash> generateSequence(StageDefinition stage) {
-        ThreadLocalRandom random = ThreadLocalRandom.current();
-        List<Flash> sequence = new ArrayList<>();
-        boolean splitColors = stage.rule() == StageDefinition.Rule.COLOR_SPLIT;
-
-        for (int index = 0; index < stage.flashCount(); index++) {
-            Flash.Color color = splitColors && index % 2 == 0 ? Flash.Color.RED : Flash.Color.ORANGE;
-            int cell = random.nextInt(1, Flash.CELL_COUNT + 1);
-            sequence.add(new Flash(cell, color));
+    private List<Integer> validateInput(MoveRequest request) {
+        if ((request.cell() == null) == (request.cells() == null)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Send either cell or cells.");
         }
-
-        if (splitColors) {
-            Collections.shuffle(sequence, random);
+        List<Integer> cells = request.cell() == null ? request.cells() : List.of(request.cell());
+        if (cells.isEmpty() || cells.size() > 2 || cells.stream().distinct().count() != cells.size()
+                || cells.stream().anyMatch(cell -> cell == null || cell < 1 || cell > Flash.CELL_COUNT)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Send one or two different cells from 1 to 9.");
         }
-        return sequence;
+        return cells;
     }
 }
