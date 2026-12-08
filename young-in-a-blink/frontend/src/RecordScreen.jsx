@@ -83,7 +83,7 @@ export function RecordScreen({ initial, api, onHome, onRestart, busyStarting }) 
     : colorTitles[run.phase];
 
   return (
-    <section className={`play record ${playback || run.finishReason ? '' : run.phase.toLowerCase()}`} aria-label="기록 모드 게임판">
+    <section className={`play record ${run.finishReason ? (run.finishReason === 'QUIT' ? '' : 'failed') : playback ? '' : run.phase.toLowerCase()}`} aria-label="기록 모드 게임판">
       <div className="game-heading">
         <button className="text-button map-return" onClick={onHome}>
           {run.finishReason ? '← 메인' : '← 그만하기'}
@@ -95,7 +95,7 @@ export function RecordScreen({ initial, api, onHome, onRestart, busyStarting }) 
         <span>누적 점수 <strong>{formatScore.format(run.score)}점</strong></span>
         <span>남은 시간 <strong aria-label="남은 시간">{(remaining / 1000).toFixed(1)}초</strong></span>
       </div>
-      <progress className="record-timer" max="7000" value={remaining} aria-label="라운드 제한 시간" />
+      <progress className={`record-timer ${remaining <= 2000 ? 'low' : ''}`} max="7000" value={remaining} aria-label="라운드 제한 시간" />
       <p className="game-status" role="status">{stateText}</p>
       {run.finishReason ? (
         <div className="record-result">
