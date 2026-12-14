@@ -24,10 +24,29 @@ dependencies {
 	implementation 'org.springframework.boot:spring-boot-starter-security'
 	implementation 'org.springframework.boot:spring-boot-starter-validation'
 	runtimeOnly 'com.mysql:mysql-connector-j'
+    runtimeOnly 'com.h2database:h2'
 	testImplementation 'org.springframework.boot:spring-boot-starter-webmvc-test'
 	testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 }
 
 tasks.named('test') {
 	useJUnitPlatform()
+}
+
+// Bundle only the production web entry point. A personal offline copy must never be served.
+if (project.hasProperty('withWeb')) {
+    tasks.named('bootJar') {
+        archiveFileName = 'duck-dream.jar'
+    }
+    tasks.named('processResources') {
+        from('../frontend/dist') {
+            include 'index.html', 'assets/**'
+            into 'static'
+        }
+        doFirst {
+            if (!file('../frontend/dist/index.html').isFile()) {
+                throw new GradleException('Build frontend first with npm run build')
+            }
+        }
+    }
 }

@@ -41,6 +41,10 @@ public class UserAccount {
         return loginId;
     }
 
+    public void rename(String nickname) {
+        this.nickname = nickname;
+    }
+
     public String getNickname() {
         return nickname;
     }

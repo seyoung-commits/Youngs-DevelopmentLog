@@ -4,7 +4,6 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.function.Function;
 
@@ -12,6 +11,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
+import com.young.inablink.game.repository.RunCache;
 import com.young.inablink.game.service.FlashSequenceGenerator;
 
 @Service
@@ -19,7 +19,7 @@ public class RecordService {
 
     private final FlashSequenceGenerator flashes;
     private final Optional<RecordScoreRepository> scores;
-    private final ConcurrentHashMap<UUID, RecordRun> runs = new ConcurrentHashMap<>();
+    private final RunCache<RecordRun> runs = new RunCache<>();
 
     public RecordService(FlashSequenceGenerator flashes, Optional<RecordScoreRepository> scores) {
         this.flashes = flashes;

@@ -6,9 +6,10 @@ import java.util.List;
 import org.springframework.context.annotation.Profile;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
+import org.springframework.transaction.annotation.Transactional;
 
 @Repository
-@Profile("mysql")
+@Profile({"mysql", "local"})
 public class RecordScoreRepository {
 
     private final JdbcTemplate jdbc;
@@ -17,18 +18,24 @@ public class RecordScoreRepository {
         this.jdbc = jdbc;
     }
 
+    @Transactional
     public Long saveBest(long userId, long score, int clearedRounds) {
-        jdbc.update("""
-                INSERT INTO record_best_scores (user_id, score, cleared_rounds, achieved_at)
-                VALUES (?, ?, ?, CURRENT_TIMESTAMP(6)) AS candidate
-                ON DUPLICATE KEY UPDATE
-                    cleared_rounds = IF(candidate.score > record_best_scores.score,
-                                        candidate.cleared_rounds, record_best_scores.cleared_rounds),
-                    achieved_at = IF(candidate.score > record_best_scores.score,
-                                     candidate.achieved_at, record_best_scores.achieved_at),
-                    score = GREATEST(record_best_scores.score, candidate.score)
-                """, userId, score, clearedRounds);
-        return jdbc.queryForObject("SELECT score FROM record_best_scores WHERE user_id = ?", Long.class, userId);
+        // Serialize concurrent submissions from the same account, including its first score.
+        jdbc.queryForObject("SELECT id FROM users WHERE id = ? FOR UPDATE", Long.class, userId);
+        var previous = jdbc.queryForList(
+                "SELECT score FROM record_best_scores WHERE user_id = ?", Long.class, userId);
+        if (previous.isEmpty()) {
+            jdbc.update("INSERT INTO record_best_scores (user_id, score, cleared_rounds) VALUES (?, ?, ?)",
+                    userId, score, clearedRounds);
+        } else if (score > previous.getFirst()) {
+            jdbc.update("""
+                    UPDATE record_best_scores SET score = ?, cleared_rounds = ?, achieved_at = CURRENT_TIMESTAMP(6)
+                    WHERE user_id = ?
+                    """, score, clearedRounds, userId);
+        } else {
+            return previous.getFirst();
+        }
+        return score;
     }
 
     public List<RankingEntry> leaderboard() {

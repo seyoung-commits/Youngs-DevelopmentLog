@@ -12,7 +12,7 @@ import com.young.inablink.auth.domain.UserAccount;
 import com.young.inablink.auth.repository.UserAccountRepository;
 
 @Repository
-@Profile("mysql")
+@Profile({"mysql", "local"})
 public class StoryClearRepository {
 
     private final JdbcTemplate jdbc;
