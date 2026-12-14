@@ -10,7 +10,7 @@ echo.
 echo After startup, open http://127.0.0.1:8080
 echo Stop this server with Ctrl+C.
 echo.
-java -jar "%GAME_JAR%" --spring.profiles.active=local
+java -jar "%GAME_JAR%"
 if errorlevel 1 goto error
 exit /b 0
 :error
